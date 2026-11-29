@@ -26,5 +26,10 @@ namespace MomOi.API.DTOs.Auth
         /// </summary>
         [Required(ErrorMessage = "Họ và tên không được để trống.")]
         public string FullName { get; set; } = string.Empty;
+
+        /// <summary>
+        /// UTM của link đưa mẹ đến (lần chạm đầu), web tự gửi. Không bắt buộc.
+        /// </summary>
+        public MomOi.API.DTOs.Acquisition.RegisterAcquisitionDto? Acquisition { get; set; }
     }
 }

@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
 using MomOi.API.Repositories;
 using MomOi.API.DTOs.Auth;
 using MomOi.API.Models.Health;
 using MomOi.API.Models.Identity;
 using MomOi.API.Models.Nutrition;
+using MomOi.API.Services.Acquisition;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -28,17 +30,20 @@ namespace MomOi.API.Services.Auth
         private readonly RoleManager<IdentityRole> _roleManager;
         private readonly IUnitOfWork _unitOfWork;
         private readonly IConfiguration _configuration;
+        private readonly ILogger<AuthService> _logger;
 
         public AuthService(
             UserManager<AppUser> userManager,
             RoleManager<IdentityRole> roleManager,
             IUnitOfWork unitOfWork,
-            IConfiguration configuration)
+            IConfiguration configuration,
+            ILogger<AuthService> logger)
         {
             _userManager = userManager;
             _roleManager = roleManager;
             _unitOfWork = unitOfWork;
             _configuration = configuration;
+            _logger = logger;
         }
 
         public async Task<AuthResponseDto> RegisterAsync(RegisterDto dto)
@@ -78,6 +83,23 @@ namespace MomOi.API.Services.Auth
 
             await _unitOfWork.Repository<MomHealthProfile>().AddAsync(healthProfile);
             await _unitOfWork.SaveChangesAsync();
+
+            // Nguồn đăng ký (UTM lần chạm đầu) để admin biết mẹ đến từ bài viết / kênh nào.
+            // Lưu riêng và không bao giờ làm hỏng việc đăng ký: tài khoản đã tạo xong ở trên.
+            var acquisition = AcquisitionService.BuildForRegistration(user.Id, dto.Acquisition, DateTime.UtcNow);
+            if (acquisition != null)
+            {
+                try
+                {
+                    await _unitOfWork.Repository<UserAcquisition>().AddAsync(acquisition);
+                    await _unitOfWork.SaveChangesAsync();
+                }
+                catch (Exception ex)
+                {
+                    _unitOfWork.Repository<UserAcquisition>().Remove(acquisition);
+                    _logger.LogWarning(ex, "Không lưu được nguồn đăng ký của tài khoản {UserId}", user.Id);
+                }
+            }
 
             var token = await GenerateJwtTokenAsync(user);
             var refreshToken = await IssueRefreshTokenAsync(user.Id);

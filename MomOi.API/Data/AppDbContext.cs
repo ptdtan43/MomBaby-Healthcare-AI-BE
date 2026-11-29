@@ -72,6 +72,8 @@ namespace MomOi.API.Data
         public DbSet<UserRefreshToken> UserRefreshTokens { get; set; } = null!;
 
         public DbSet<DoctorCallbackRequest> DoctorCallbackRequests { get; set; } = null!;
+        public DbSet<UserAcquisition> UserAcquisitions { get; set; } = null!;
+        public DbSet<UserAcquisitionChange> UserAcquisitionChanges { get; set; } = null!;
 
         public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
         {
@@ -225,6 +227,35 @@ namespace MomOi.API.Data
                 e.HasIndex(r => new { r.UserId, r.Status });
                 e.HasIndex(r => r.Status);
                 e.HasIndex(r => r.FeeOrderCode);
+            });
+
+            // Nguồn đăng ký: tối đa một bản ghi mỗi tài khoản, xoá tài khoản thì xoá theo.
+            builder.Entity<UserAcquisition>(e =>
+            {
+                e.HasOne(a => a.User).WithMany().HasForeignKey(a => a.UserId).OnDelete(DeleteBehavior.Cascade);
+                e.HasIndex(a => a.UserId).IsUnique();
+                e.HasIndex(a => new { a.Source, a.Campaign });
+                e.Property(a => a.Source).HasMaxLength(100);
+                e.Property(a => a.Medium).HasMaxLength(100);
+                e.Property(a => a.Campaign).HasMaxLength(100);
+                e.Property(a => a.Content).HasMaxLength(100);
+            });
+
+            // Lịch sử sửa nguồn: chỉ thêm. Không đặt khoá ngoại tới AspNetUsers để lịch sử
+            // vẫn còn khi tài khoản admin bị xoá.
+            builder.Entity<UserAcquisitionChange>(e =>
+            {
+                e.HasIndex(c => c.UserId);
+                e.Property(c => c.ChangedByUserId).HasMaxLength(450);
+                e.Property(c => c.OldSource).HasMaxLength(100);
+                e.Property(c => c.OldMedium).HasMaxLength(100);
+                e.Property(c => c.OldCampaign).HasMaxLength(100);
+                e.Property(c => c.OldContent).HasMaxLength(100);
+                e.Property(c => c.NewSource).HasMaxLength(100);
+                e.Property(c => c.NewMedium).HasMaxLength(100);
+                e.Property(c => c.NewCampaign).HasMaxLength(100);
+                e.Property(c => c.NewContent).HasMaxLength(100);
+                e.Property(c => c.Reason).HasMaxLength(500);
             });
 
             // KHOÁ LẠC QUAN cho giao dịch thanh toán.

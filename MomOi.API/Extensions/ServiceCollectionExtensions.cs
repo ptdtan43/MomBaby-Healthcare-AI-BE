@@ -213,6 +213,7 @@ namespace MomOi.API.Extensions
             services.AddScoped<IPaymentGateway>(sp => sp.GetRequiredService<MoMoGateway>());
             services.AddScoped<IPaymentService, PaymentService>();
             services.AddScoped<IDoctorCallbackService, DoctorCallbackService>();
+            services.AddScoped<MomOi.API.Services.Acquisition.IAcquisitionService, MomOi.API.Services.Acquisition.AcquisitionService>();
 
             // External API clients
             services.AddHttpClient<IUsdaClientService, UsdaClientService>();
